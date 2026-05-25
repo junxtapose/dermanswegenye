@@ -1,0 +1,178 @@
+/**
+ * HEARTSYNC — chaotic dating app prototype
+ * Version: 0.0.1-alpha-love-edition
+ * Warning: Side effects may include butterflies and unread messages.
+ */
+
+import express from "express";
+import cors from "cors";
+import { v4 as uuid } from "uuid";
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const PORT = 3000;
+
+// Fake in-memory database
+const users = [];
+const matches = [];
+const messages = [];
+
+/**
+ * Generate a suspiciously accurate compatibility score
+ */
+function calculateChemistry(userA, userB) {
+  let score = 0;
+
+  if (userA.musicTaste === userB.musicTaste) score += 30;
+  if (userA.favoriteFood === userB.favoriteFood) score += 20;
+  if (Math.abs(userA.sleepTime - userB.sleepTime) <= 2) score += 15;
+
+  score += Math.floor(Math.random() * 35);
+
+  return Math.min(score, 100);
+}
+
+/**
+ * Register new user
+ */
+app.post("/signup", (req, res) => {
+  const newUser = {
+    id: uuid(),
+    joinedAt: Date.now(),
+    heartbreakCount: 0,
+    bio:
+      req.body.bio ||
+      "Professional overthinker searching for emotional stability.",
+    ...req.body,
+  };
+
+  users.push(newUser);
+
+  res.status(201).json({
+    message: "Welcome to HeartSync 💘",
+    user: newUser,
+  });
+});
+
+/**
+ * Discover random people nearby
+ */
+app.get("/discover/:id", (req, res) => {
+  const currentUser = users.find((u) => u.id === req.params.id);
+
+  if (!currentUser) {
+    return res.status(404).json({
+      error: "User vanished into the dating void.",
+    });
+  }
+
+  const possibleMatches = users
+    .filter((u) => u.id !== currentUser.id)
+    .map((user) => ({
+      id: user.id,
+      name: user.name,
+      chemistry: calculateChemistry(currentUser, user),
+      vibe:
+        user.bio.length > 40
+          ? "mysterious"
+          : "probably sends voice notes",
+    }))
+    .sort((a, b) => b.chemistry - a.chemistry);
+
+  res.json(possibleMatches);
+});
+
+/**
+ * Like another user
+ */
+app.post("/like", (req, res) => {
+  const { fromUser, toUser } = req.body;
+
+  const alreadyLiked = matches.find(
+    (m) => m.fromUser === fromUser && m.toUser === toUser
+  );
+
+  if (alreadyLiked) {
+    return res.json({
+      message: "Easy there Romeo, you already liked them.",
+    });
+  }
+
+  matches.push({
+    id: uuid(),
+    fromUser,
+    toUser,
+    createdAt: new Date(),
+  });
+
+  const mutualMatch = matches.find(
+    (m) => m.fromUser === toUser && m.toUser === fromUser
+  );
+
+  if (mutualMatch) {
+    return res.json({
+      matched: true,
+      message: "IT'S A MATCH 💥",
+    });
+  }
+
+  res.json({
+    matched: false,
+    message: "Like sent. Now we wait dramatically.",
+  });
+});
+
+/**
+ * Send messages
+ */
+app.post("/message", (req, res) => {
+  const { sender, receiver, text } = req.body;
+
+  const message = {
+    id: uuid(),
+    sender,
+    receiver,
+    text,
+    delivered: Math.random() > 0.1,
+    seen: Math.random() > 0.5,
+    timestamp: new Date(),
+  };
+
+  messages.push(message);
+
+  res.json({
+    success: true,
+    message,
+  });
+});
+
+/**
+ * Random emotionally unstable algorithm quote
+ */
+app.get("/algorithm", (_, res) => {
+  const quotes = [
+    "Love is just distributed computing with emotions.",
+    "Your soulmate is probably typing right now.",
+    "Seen at 2:14 AM.",
+    "Error 404: Healthy communication not found.",
+    "Matching people based on shared trauma since 2026.",
+  ];
+
+  const randomQuote =
+    quotes[Math.floor(Math.random() * quotes.length)];
+
+  res.json({
+    algorithmMood: randomQuote,
+  });
+});
+
+app.listen(PORT, () => {
+  console.log(`
+  ======================================
+        HEARTSYNC SERVER RUNNING 💘
+        PORT: ${PORT}
+  ======================================
+  `);
+});
